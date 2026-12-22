@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Elea-mental: silk, fur, fire, dirt, water and storm</title>
+<meta name="description" content="Silk knots, patterned fur, fire, glowing dirt, water and storms that grow into, burn, flood and light each other. Stills, looping MP4 and WebM video, sound reactive. Runs in the browser.">
+<link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
+<script src="https://snicker02.github.io/snicker-kit.js"></script>
+<script src="https://snicker02.github.io/shared/gradients.js"></script>
+<script src="https://snicker02.github.io/shared/bridge.js"></script>
+<meta name="application-name" content="Elea-mental">
+<script src="snicker-ui.js?v=1.0.1"></script>
+<!-- GoatCounter analytics (privacy-friendly, no cookies) -->
+<script data-goatcounter="https://snicker02.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+<style>
+  html, body { margin: 0; background: #0b0b0d; }
+  .elea-view { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .fatal { position: fixed; inset: 0; z-index: 99999; margin: 0; padding: 40px; background: #111; color: #ddd; font: 16px/1.5 system-ui, sans-serif; }
+  #ring { position: fixed; left: -15px; top: -15px; width: 26px; height: 26px; border: 2px solid #ffffffd0; border-radius: 50%; box-shadow: 0 0 0 1.5px #000000a0, inset 0 0 0 1.5px #000000a0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 0.35s; --theme-keep: 1; }
+  #ring.on { opacity: 0.85; } #ring.grab { opacity: 1; border-width: 3px; }
+  #rec { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 9000; display: flex; gap: 12px; align-items: center; padding: 8px 8px 8px 14px; border-radius: 8px; background: #1b1c21; color: #e6e6ea; border: 1px solid #3a3c44; font: 13px system-ui, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #rec[hidden] { display: none; }
+  #rec button { font: inherit; padding: 7px 12px; min-height: 34px; border-radius: 6px; border: 1px solid #4a4c55; background: #2a2c33; color: #e6e6ea; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="ring" aria-hidden="true"></div>
+<div id="rec" hidden role="status"><span>Recording</span><button type="button">Cancel</button></div>
+<script type="module" src="main.js?v=0.3.0"></script>
+</body>
+</html>
