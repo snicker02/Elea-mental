@@ -52,6 +52,8 @@ body.sk-simple .sk-toast, body.sk-mysetup .sk-toast { bottom: 142px; }
   body.sk-simple .sb-bar, body.sk-mysetup .sb-bar { bottom: 6px; overflow-x: auto; scrollbar-width: none; }
   body.sk-simple .sb-strip, body.sk-mysetup .sb-strip { bottom: auto; top: 8px; }
   .sk .sb-b { flex: none; min-height: 40px; padding: 0 9px; gap: 5px; font-size: 13px; }
+  body.sk-mysetup:not(.sk-nosecs) .sb-bar { width: calc(100% - 12px); gap: 0; }   /* beside the settings there is less room: icon over name, so every button stays in sight */
+  .sk.sk-mysetup:not(.sk-nosecs) .sb-b { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 4px 1px; font-size: 10.5px; line-height: 1.1; white-space: normal; }
   .sb-grid p { display: none; } .sb-head { padding: 3px 8px 3px 14px; }
 }
 .sb-hint { display: none; }
