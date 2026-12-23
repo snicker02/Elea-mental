@@ -1,22 +1,24 @@
 // Elea-mental — silk, fur, fire, dirt, water and storm that grow into, burn and light each other.
 // MIT License, Copyright (c) 2026 Brad Stefanov (snicker02)
-import { Renderer } from './engine/renderer.js?v=0.3.0';
-import { sections } from './engine/params.js?v=0.3.0';
-import { presets, BASE } from './engine/presets.js?v=0.3.0';
-import { Sound } from './engine/audio.js?v=0.3.0';
-import { encodeVideos, canRecord } from './engine/video.js?v=0.3.0';
-import { ray, project } from './engine/strands.js?v=0.3.0';
-import { floorAt, onLand } from './engine/ground.js?v=0.3.0';
+import { Renderer } from './engine/renderer.js?v=0.4.0';
+import { sections } from './engine/params.js?v=0.4.0';
+import { presets, BASE } from './engine/presets.js?v=0.4.0';
+import { Sound } from './engine/audio.js?v=0.4.0';
+import { encodeVideos, canRecord } from './engine/video.js?v=0.4.0';
+import { ray, project } from './engine/strands.js?v=0.4.0';
+import { floorAt, onLand } from './engine/ground.js?v=0.4.0';
+import { randomLook, evolveLook, DEF, NOT_LOOK } from './engine/random.js?v=0.4.0';
+import { h, buildBar, Gallery, MutationGrid, look, apart } from './ui/simple.js?v=0.4.0';
 
-const VERSION = '0.3.0', APP = 'Elea-mental', TAU = Math.PI * 2;
+const VERSION = '0.4.0', APP = 'Elea-mental', TAU = Math.PI * 2;
 const say = (t) => { const d = document.createElement('p'); d.className = 'fatal'; d.textContent = t; document.body.append(d); };
-if (!window.SnickerKit) { say('The shared controls (snicker-kit.js) did not load from snicker02.github.io. Check the connection and reload.'); throw new Error('snicker-kit.js not loaded'); }
+if (!window.SnickerKit) { say('The shared controls (snicker-kit.js) did not load. Check the connection and reload.'); throw new Error('snicker-kit.js not loaded'); }
 
 const canvas = document.createElement('canvas'); canvas.className = 'elea-view';
 const sound = new Sound();
 const pick = (accept, fn) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => i.files[0] && fn(i.files[0]); i.click(); };
 const changed = new Set();
-let kit, V, R, phase = 0, dirty = true, busy = false, frameNo = 0;
+let kit, V, R, gallery, grid, phase = 0, dirty = true, busy = false, frameNo = 0;
 
 const resetView = () => { const cur = presets.find((p) => p.name === BASE[V.mode]).values; const o = { yaw: 0, pitch: 0, dist: 7.4, fov: 45, camRoll: 0, tx: 0, ty: 0, tz: 0, focus: 0 }; for (const k in o) if (k in cur) o[k] = cur[k]; kit.setAll(o); };
 const act = {
@@ -35,38 +37,65 @@ async function loadPhoto(file) {
   } catch (e) { kit.toast('That picture could not be opened.'); }
 }
 
-/* ---------------- random: ranges that tend to look good, not the full width of every slider ---------------- */
-const rr = (a, b) => a + Math.random() * (b - a), one = (a) => a[Math.floor(Math.random() * a.length)];
-const hsl = (h, s, l) => { const f = (n) => { const k = (n + h * 12) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
-function surprise() {
-  const h = Math.random(), dh = one([0.08, 0.15, 0.33, 0.45, 0.55]), s = one([0.45, 0.7, 0.95]);
-  const o = { seed: Math.floor(rr(0, 9999)), colorMode: 'two', colA: hsl(h, s, rr(0.2, 0.5)), colB: hsl((h + dh) % 1, s, rr(0.6, 0.85)), colorBy: one([0, 1, 2, 2, 3]), lCol: hsl(Math.random(), rr(0.7, 1), rr(0.52, 0.75)), keyAng: rr(0, 360), keyEl: rr(20, 70), bg: hsl(Math.random(), 0.4, rr(0.02, 0.06)) };
-  if (V.mode === 'silk') {
-    const form = one([0, 1, 1, 2, 3, 4, 4]), [p, q] = one([[2, 3], [3, 2], [2, 5], [3, 4], [3, 5], [5, 2], [4, 3], [5, 3]]);
-    Object.assign(o, { form, knotP: p, knotQ: form === 4 ? one([5, 7, 8, 10]) : q, copies: form === 0 ? one([1, 3, 5, 6, 8]) : form === 1 ? one([1, 1, 1, 2, 3]) : 1, mirror: Math.random() < 0.7, sheets: form === 2 ? one([3, 4, 5, 6]) : form > 2 ? one([2, 3, 4]) : one([1, 2, 3]), length: form === 0 ? rr(7, 12) : form === 3 ? 13 : 11,
-      sheetW: rr(1.6, 4), pinch: rr(0.1, 0.7), amp: rr(0.6, 1.3), waves: rr(0.4, 0.9), twist: rr(0, 3), fold: rr(0.2, 1.3), foldF: rr(0.45, 1.1), bunch: rr(0, 0.8), fray: rr(0, 0.12), grainy: rr(0, 0.4), pulse: one([0, rr(0.5, 2)]), pulseN: one([1, 2, 3]), pulseV: one([-4, -2, 2, 3, 5]), pulseL: rr(0.1, 0.8), burn: Math.random() < 0.25 ? rr(0.15, 0.5) : 0 });
-  }
-  else if (V.mode === 'fire') {
-    const c = Math.random() < 0.55 ? rr(0, 0.07) : Math.random(), up = one([0.09, 0.14, -0.15]), at = (x) => ((c + up * x) % 1 + 1) % 1;
-    Object.assign(o, { colorMode: 'grad', colorBy: 0, lCol: hsl(at(0.5), 1, 0.55), dustCol: hsl(at(0.7), 1, 0.6), grad: { name: 'Fire', stops: [[0, hsl(at(0), 0.9, 0.1)], [0.3, hsl(at(0.2), 0.95, 0.36)], [0.6, hsl(at(0.7), 1, 0.54)], [1, hsl(at(1.3), 1, 0.9)]] },
-      tongues: Math.round(rr(12, 120)), fireH: rr(2.2, 5), tongueW: rr(0.2, 0.9), bedX: rr(0.8, 7), bedZ: rr(0.6, 2.5), gather: rr(0, 0.9), turb: rr(0.3, 1.2), turbF: rr(0.5, 1.5), curl: rr(-2, 2), breakup: rr(0.3, 1), flameW: rr(0.5, 2.5) });
-  } else if (V.mode === 'water') {
-    Object.assign(o, { colorBy: one([0, 0, 1, 2]), colA: hsl(h, 0.7, rr(0.05, 0.13)), colB: hsl((h + one([0, 0.08, 0.45])) % 1, 0.75, rr(0.68, 0.85)), keyAng: rr(225, 315), keyEl: rr(7, 35), waveH: rr(0.08, 0.6), waveF: rr(0.5, 1.4), waveV: one([3, 5, 7]), waveD: rr(0, 360), foam: rr(0, 0.9), ripple: rr(0.3, 1.2), wake: rr(0.4, 1.5), furrow: rr(0.4, 2.5), wander: rr(0.8, 2), trail: rr(0.25, 0.7),
-      lines: Math.round(rr(3000, 18000)), lineL: rr(0.8, 4), lineC: rr(0.1, 1.2), lineV: one([-3, -1, 1, 2, 4]), freeze: Math.random() < 0.3 ? rr(0.3, 0.9) : 0, iceS: rr(0.6, 1.8), rain: Math.random() < 0.25 ? rr(0.2, 0.8) : 0, wild: Math.random() < 0.2 ? rr(0.8, 1.8) : 0 });
-  } else if (V.mode === 'storm') {
-    const a = h, c = (h + dh) % 1;
-    Object.assign(o, { colorMode: 'grad', colorBy: one([0, 0, 1, 2]), grad: { name: 'Storm', stops: [[0, hsl(a, s * 0.7, rr(0.25, 0.75))], [0.45, hsl((a + c) / 2, s, 0.5)], [1, hsl(c, s, rr(0.55, 0.85))]] }, stormH: rr(4.5, 6.5), stormW: rr(0.9, 2.6), bend: rr(0.2, 1.5), arc: rr(0.5, 3), wisps: rr(0.03, 0.35), debris: rr(0, 0.2), spin: one([-22, -12, 10, 14, 20]), updraft: one([2, 4, 6]), windW: rr(0.25, 0.9),
-      pool: Math.random() < 0.4, rain: Math.random() < 0.3 ? rr(0.2, 0.7) : 0, crack: one([0, 0, rr(0.3, 0.6)]), crackG: rr(0.5, 1.6), mixA: hsl(a, 0.3, 0.08), mixB: hsl(a, 0.3, 0.42), waterA: hsl(c, 0.6, 0.1), waterB: hsl(c, 0.6, 0.78) });
-  } else if (V.mode === 'dirt') {
-    const c = rr(0.02, 0.12), q = Math.random() < 0.7 ? rr(0.2, 0.45) : 0.06;
-    Object.assign(o, { colA: hsl(c, q, rr(0.1, 0.22)), colB: hsl(c + 0.02, q, rr(0.45, 0.7)), keyAng: rr(5, 175), keyEl: rr(12, 45), hillH: rr(0.3, 1.6), hillFreq: rr(0.3, 0.8), ridge: rr(0, 0.7), rough: rr(0.2, 1.2), grainS: rr(1, 2.6), clods: rr(0.2, 2.5), crack: one([0, 0, rr(0.2, 0.8)]), crackS: rr(0.4, 1.4), crackG: rr(0.3, 1.6), blow: rr(0, 0.25), loose: rr(0.03, 0.3), hop: rr(0.6, 2.5), floatUp: one([0, 0, rr(0.3, 1)]), flood: Math.random() < 0.25 ? rr(0.25, 0.6) : 0, sprout: one([0, 0, rr(0.25, 0.65)]), wild: Math.random() < 0.25 ? rr(0.7, 1.8) : 0, mixA: hsl(h, 0.6, 0.12), mixB: hsl((h + 0.1) % 1, 0.7, 0.7) });
-  } else Object.assign(o, { colorBy: 0, marks: one([1, 1, 2, 3, 4, 4, 0]), markCol: Math.random() < 0.7 ? hsl((h + 0.5) % 1, 0.6, 0.06) : hsl((h + 0.5) % 1, 0.8, 0.75), markS: rr(0.6, 1.7), markE: rr(0.1, 0.6), whorl: rr(0, 1.3), whorlR: rr(2, 5), keyAng: rr(20, 160), furrow: rr(0.4, 2.5), trail: rr(0.2, 0.7), wander: rr(0.7, 1.8), flood: Math.random() < 0.15 ? rr(0.25, 0.5) : 0, soil: Math.random() < 0.3 ? rr(0.2, 0.5) : 0, wild: Math.random() < 0.2 ? rr(0.6, 1.5) : 0, hairLen: rr(0.35, 1.3), lenVar: rr(0.3, 0.8), lift: rr(0.3, 1), lean: rr(0.6, 1.8), comb: rr(0, 360), swirl: rr(0.3, 1.6), droop: rr(0, 0.7), mess: rr(0.1, 0.6), frizz: rr(0, 0.5), clump: rr(0, 0.7), hillH: rr(0.4, 1.3), hillFreq: rr(0.35, 0.7), ridge: rr(0, 0.4) });
-  kit.setAll(o);
+/* ---------------- looks: loading one, changing one a little ---------------- */
+const VIEW = ['yaw', 'pitch', 'dist', 'fov', 'camRoll', 'tx', 'ty', 'tz', 'focus'];
+const lookNow = () => { const o = {}; for (const k in DEF) if (!NOT_LOOK.includes(k)) o[k] = V[k]; return o; };
+let calm = false, stopped = 0, warned = false, view0 = null, scene = 'Trefoil';
+try { calm = localStorage.getItem('elea.calm') === '1'; } catch (e) { /* private mode */ }
+// every look the picture's own buttons load comes through here: with Lightning switched off it stays off
+function load(o, home) {
+  o = { ...o }; if (home === true) stepBack(o); stopped = 0; if (calm && o.bolt > 0) { stopped = o.bolt; o.bolt = 0; }
+  kit.setAll(o); if (home) view0 = Object.fromEntries(VIEW.map((k) => [k, V[k]]));
+  if (V.bolt > 0 && V.mode !== 'silk' && !warned && document.body.matches('.sk-simple, .sk-mysetup')) { warned = true; kit.toast('This scene has lightning flashes. The Lightning button turns them off.'); }
+  syncBar();
+}
+// an upright phone is narrower than the scenes were framed for: silk is seen from further away there, so it fits
+function stepBack(o) { const a = cssW / cssH; if ((o.mode || V.mode) === 'silk' && a < 0.9 && o.dist) o.dist = Math.min(30, o.dist * Math.min(1.8, 0.95 / a)); }
+const surprise = () => { scene = null; load(randomLook(V.mode)); };
+function lightning() {
+  if (V.bolt > 0) { stopped = V.bolt; calm = true; kit.set('bolt', 0); } else { calm = false; kit.set('bolt', stopped || 1); stopped = 0; }
+  kit.commit(); try { localStorage.setItem('elea.calm', calm ? '1' : '0'); } catch (e) { /* private mode */ } syncBar();
+}
+// a small, quick drawing of a look, to see whether it is worth showing
+const probe = h('canvas'), sketch = (o, cv, w, hh) => { cv.width = w; cv.height = hh; paint(w, hh, phase, 0.35, undefined, { ...V, ...o }); cv.getContext('2d').drawImage(canvas, 0, 0, w, hh); return look(cv); };
+const worth = (a, b) => a.off >= Math.min(0.05, b.off * 0.5) && a.mean < 0.85 && a.hot < Math.max(0.35, b.hot * 1.5) && apart(a, b) > 0.012;
+function evolve() {
+  if (busy || lost) return; const cur = lookNow(), was = sketch(cur, probe, 160, 100); let o;
+  for (let i = 0; i < 6; i++) { o = evolveLook(cur, 0.4 + i * 0.05); if (worth(sketch(o, probe, 160, 100), was)) break; }
+  dirty = true; load(o);
 }
 
 /* ---------------- kit ---------------- */
+const saveSize = () => { const k = Math.min(R.maxSize, 2560) / Math.max(cssW, cssH); return [Math.round(cssW * k), Math.round(cssH * k)]; };
+const secs = sections(act); secs[0].params.splice(3, 0, { id: 'gridBtn', label: 'Mutation grid…', icon: 'layers', wide: true, keys: 'evolve variations more like this breed', tip: 'This look with 8 or 15 changed copies of it: click one to breed from it', run: () => grid.open() });
+const ELEMENTS = secs[0].params[0].options;
+const strip = h('div', { class: 'sb-strip', role: 'group', 'aria-label': 'Element' }, ELEMENTS.map((o) => h('button', { type: 'button', 'data-el': o.value, text: o.label, onclick: () => { if (V.mode !== o.value) { scene = null; swapLook(o.value); } } })));
+const slot = document.createDocumentFragment();
+const { bar: sbar, btn: B } = buildBar(slot, [
+  ['scenes', 'pictures', 'Scenes', 'Pick a scene by its picture', () => gallery.open()],
+  ['more', 'more', 'More like this', 'See eight variations of this and pick the one you like', () => grid.open(true)],
+  ['evolve', 'evolve', 'Evolve', 'Change this a little', evolve],
+  ['surprise', 'surprise', 'Surprise me', 'A brand-new look for this element', surprise],
+  ['bolt', 'bolt', 'Lightning', 'Lightning flashes on or off', lightning],
+  ['view', 'view', 'Reset view', 'Go back to where this scene started', () => { kit.setAll(view0); syncBar(); }]
+]);
+const OP = 'On the picture', levels = {
+  simple: ['top.undo', 'top.export', 'bar.elements', 'bar.scenes', 'bar.more', 'bar.evolve', 'bar.surprise', 'bar.bolt', 'bar.view'],
+  labels: { export: 'Save' },
+  save: async (k) => { if (busy) return; k.toast('Saving…'); try { const [w, hh] = saveSize(), b = await still(w, hh, 'image/png'), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = APP + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); k.toast('Saved ' + w + ' × ' + hh); } catch (e) { k.toast('Not saved: ' + e.message); } },
+  items: [
+    { id: 'bar.elements', label: 'Elements', group: OP, tip: 'Silk, fur, fire, dirt, water, storm', els: [strip] },
+    { id: 'bar.scenes', label: 'Scenes', group: OP, tip: 'Every scene as a picture', els: [B.scenes] },
+    { id: 'bar.more', label: 'More like this', group: OP, tip: 'Eight variations to pick from', els: [B.more] },
+    { id: 'bar.evolve', label: 'Evolve', group: OP, tip: 'Change it a little', els: [B.evolve] },
+    { id: 'bar.surprise', label: 'Surprise me', group: OP, tip: 'A brand-new look', els: [B.surprise] },
+    { id: 'bar.bolt', label: 'Lightning', group: OP, tip: 'Turns flashes off. Shows in scenes that have them', els: [B.bolt] },
+    { id: 'bar.view', label: 'Reset view', group: OP, tip: 'Shows once you have moved', els: [B.view] }
+  ],
+  note: false   // every scene sets dozens of values: "hidden in use" would always be on
+};
 kit = window.SnickerKit.create({
-  app: APP, version: VERSION, viewer: canvas, sections: sections(act), presets,
+  app: APP, version: VERSION, viewer: canvas, sections: secs, presets, levels,
   about: 'Six elements made of strands, grains and waves, and what happens when they meet. Silk ties itself into knots, rings and braids with light running along the threads, and can burn away and weave itself again. Fur grows stripes, spots and mazes and parts behind a wandering point. Fire burns on coals or walks across the land. Dirt cracks, glows and sprouts. Water carries threads of light, floods the land, mirrors what is above it and freezes. Storms twist over land or sea. <b>Lightning flashes:</b> it is off in most scenes, and set by Mix → Lightning. Every motion returns to its start after one Loop length, so recorded video repeats without a seam.<br><br>Created with help from Claude AI',
   actions: { open: act.photo, random: surprise, reset: () => { phase = 0; dirty = true; }, shelf: window.SnickerShelf ? () => shelfBtn.click() : null },
   export: {
@@ -76,7 +105,7 @@ kit = window.SnickerKit.create({
   keys: [['Drag the ring', 'Move the hidden point that parts, pushes and kicks things. It never shows in exports'], ['Drag elsewhere', 'Orbit · Shift or right button pans · wheel zooms'], ['Double-click', 'Put the point there'], ['Space', 'Play / pause'], ['Touch', 'One finger orbits or moves the ring, pinch zooms, two fingers pan']],
   onChange: (id, v) => {
     dirty = true; if (!kit) return;
-    changed.add(id); if (changed.size === 1) queueMicrotask(() => { const only = changed.size === 1 && changed.has('mode'); changed.clear(); if (only) swapLook(V.mode); else lastMode = V.mode; });
+    changed.add(id); if (changed.size === 1) queueMicrotask(() => { const only = changed.size === 1 && changed.has('mode'), many = changed.size > 6; changed.clear(); if (only) swapLook(V.mode); else lastMode = V.mode; if (many && kit.level === 'full') view0 = Object.fromEntries(VIEW.map((k) => [k, V[k]])); syncBar(); });
     if (['mode', 'sprout', 'wild', 'soil', 'coals', 'flood', 'pool'].includes(id)) showMode();
     if (id === 'scrub' && !scrubbing) phase = v * TAU;
     if (id === 'grad' && v && V.colorMode !== 'grad') kit.set('colorMode', 'grad');
@@ -96,7 +125,7 @@ showMode();
 const looks = {}, baseOf = (m) => presets.find((p) => p.name === BASE[m]).values;
 const shared = [...new Set(Object.keys(BASE).flatMap((m) => Object.keys(baseOf(m))))].filter((k) => k !== 'mode');
 const grabLook = () => Object.fromEntries(shared.map((k) => [k, V[k]])), factory = grabLook(); let lastMode = V.mode;
-function swapLook(to) { looks[lastMode] = grabLook(); lastMode = to; const v = looks[to] || { ...factory, ...baseOf(to) }; delete v.mode; kit.setAll(v); }
+function swapLook(to) { looks[lastMode] = grabLook(); lastMode = to; const kept = looks[to]; load({ ...(kept || { ...factory, ...baseOf(to) }), mode: to }, kept ? 'kept' : true); }
 
 try { R = new Renderer(canvas); } catch (e) { say(e.message); throw e; }
 if (!R.hdr) kit.toast('This device can’t draw in high precision, so faint threads may band.');
@@ -104,10 +133,10 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = 
 canvas.addEventListener('webglcontextrestored', () => { lost = false; R.init(); dirty = true; });
 let lost = false;
 
-const gradNow = () => (V.colorMode === 'grad' && V.grad) || { name: 'two', stops: [[0, V.colA], [1, V.colB]] };
-function paint(w, h, P, share, snd) {
-  const g = gradNow();
-  R.draw(V, { w, h, P, n: share, frame: frameNo, snd, stops: g.stops, lut: (stops) => new Uint8Array(window.SnickerKit.gradLut({ name: 'x', stops }, 256).buffer) });
+const gradOf = (v) => (v.colorMode === 'grad' && v.grad) || { name: 'two', stops: [[0, v.colA], [1, v.colB]] };
+function paint(w, h, P, share, snd, v = V) {
+  const g = gradOf(v);
+  R.draw(v, { w, h, P, n: share, frame: frameNo, snd, stops: g.stops, lut: (stops) => new Uint8Array(window.SnickerKit.gradLut({ name: 'x', stops }, 256).buffer) });
 }
 
 /* ---------------- loop ---------------- */
@@ -117,7 +146,7 @@ new ResizeObserver(measureView).observe(kit.view); measureView();
 function viewSize() { const s = Math.min(devicePixelRatio || 1, 2) * V.res, k = Math.min(1, R.maxSize / Math.max(cssW * s, cssH * s)); return [Math.max(2, Math.round(cssW * s * k)), Math.max(2, Math.round(cssH * s * k))]; }
 function tick(now) {
   requestAnimationFrame(tick);
-  const raw = now - last; last = now; if (busy || lost || document.hidden) return;
+  const raw = now - last; last = now; if (busy || lost || document.hidden || grid.isOpen) return;
   if (ring.classList.contains('on')) placeRing();
   const live = V.play || sound.kind;
   if (V.auto && live && raw < 1000) {                      // too slow for a while: draw fewer strands. Fast again: try more, but not past a share that was slow
@@ -222,6 +251,32 @@ addEventListener('keydown', (e) => { if (e.code !== 'Space' || /^(INPUT|TEXTAREA
 const shelfBtn = document.createElement('button'); shelfBtn.hidden = true; document.body.append(shelfBtn);
 if (window.SnickerShelf) window.SnickerShelf.mount({ app: APP, button: shelfBtn, getImage: () => { const [w, h] = viewSize(); return still(w, h, 'image/png'); }, onImage: (f) => loadPhoto(f) });
 
+/* ---------------- the controls on the picture ---------------- */
+kit.view.append(slot, strip);
+function syncBar() {
+  if (!view0 || !kit) return;
+  for (const b of strip.children) { const on = b.dataset.el === V.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  B.view.hidden = !VIEW.some((k) => Math.abs(V[k] - view0[k]) > 1e-6);
+  B.bolt.hidden = V.mode === 'silk' || !(V.bolt > 0 || stopped > 0); B.bolt.classList.toggle('on', V.bolt > 0); B.bolt.setAttribute('aria-pressed', String(V.bolt > 0));
+}
+const START = Object.fromEntries(Object.entries(DEF).filter(([k]) => !NOT_LOOK.includes(k)).map(([k, p]) => [k, p.value]));   // a scene is laid over the defaults
+const fileOf = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+gallery = new Gallery({ host: kit.view, title: 'Scenes', version: VERSION, current: () => scene,
+  groups: () => ELEMENTS.map((e) => [e.label, presets.filter((p) => (p.values.mode || 'silk') === e.value).map((p) => ({ key: p.name, name: p.name, file: fileOf(p.name) }))]),
+  onPick: (name) => { scene = name; const v = presets.find((p) => p.name === name).values; load({ ...START, ...v }, true); if (v.loop) kit.set('loop', v.loop, { silent: true }); phase = 0; } });
+grid = new MutationGrid({ host: kit.view, aspect: () => cssW / cssH, parent: lookNow, breed: (o, s) => evolveLook(o, s), apply: (o) => { scene = null; load(o); },
+  begin: () => {}, end: () => { dirty = true; },
+  frame: (tiles, me) => {                                      // one tile a frame, yours first
+    if (lost) return; const mine = tiles.find((t) => t.mine), t = mine.done ? tiles.find((x) => !x.done) : mine; if (!t) return;
+    t.seen = sketch(t.look, t.cv, me.tw, me.th);
+    if (!t.mine && t.tries < 5 && !worth(t.seen, mine.seen)) { me.again(t); return; }
+    t.done = true; me.ready(t);
+  } });
+if (kit.level === 'simple') { const o = { dist: V.dist }; stepBack(o); kit.set('dist', o.dist); kit.resetHistory(); }
+view0 = Object.fromEntries(VIEW.map((k) => [k, V[k]])); syncBar();
+const tipEl = h('p', { class: 'sb-hint', text: 'Drag the ring to stir it. Drag anywhere else to look around.' }); kit.view.append(tipEl);
+canvas.addEventListener('pointerdown', () => tipEl.remove(), { once: true }); (function wait() { setTimeout(() => (frameNo > 10 ? setTimeout(() => tipEl.remove(), 7000) : wait()), 300); })();   // seven seconds, counted once it is drawing
+
 showRing(4000);
-window.elea = { kit, R, paint, record, still, get share() { return share; }, set phase(p) { phase = p; dirty = true; }, get phase() { return phase; } };
+window.elea = { gallery, grid, presets, fileOf, START, DEF, load, evolve, lightning, lookNow, kit, R, paint, record, still, get share() { return share; }, set phase(p) { phase = p; dirty = true; }, get phase() { return phase; } };
 requestAnimationFrame(tick);

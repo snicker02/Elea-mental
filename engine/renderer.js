@@ -1,8 +1,8 @@
 // WebGL1 renderer: strands into a half-float target, bloom chain, finishing pass.
 // MIT License, Copyright (c) 2026 Brad Stefanov (snicker02)
-import * as S from './shaders.js?v=0.3.0';
-import { strip, silkData, furData, fireData, grainData, boltData, dustData, sortFur, camera, norm } from './strands.js?v=0.3.0';
-import { phases, floorAt, walk, strike, floodLevel, onLand } from './ground.js?v=0.3.0';
+import * as S from './shaders.js?v=0.4.0';
+import { strip, silkData, furData, fireData, grainData, boltData, dustData, sortFur, camera, norm } from './strands.js?v=0.4.0';
+import { phases, floorAt, walk, strike, floodLevel, onLand } from './ground.js?v=0.4.0';
 
 const GRID = 180;
 const lin = (c) => [1, 3, 5].map((i) => Math.pow(parseInt(c.slice(i, i + 2), 16) / 255, 2.2));

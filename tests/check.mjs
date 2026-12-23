@@ -22,4 +22,14 @@ for (const m in BASE) { const b = presets.find((x) => x.name === BASE[m]); asser
 for (const [strikes, loop] of [[60, 3], [60, 16], [6, 16], [1, 3]]) { const Z = { ...V, strikes, loop, mode: 'storm' }; let n = 0, was = -1; for (let i = 0; i < 6000; i++) { const q = strike(Z, i / 6000 * 2 * Math.PI, sd); if (q.seed !== was) n++; was = q.seed; } assert(n / loop <= 2.5 + 1e-9, n + ' strikes in ' + loop + ' s'); assert.equal(strike(Z, 0, sd).seed, strike(Z, 2 * Math.PI, sd).seed); }
 const sr = 44100, tone = Float32Array.from({ length: sr }, (_, i) => i < sr / 2 ? 0 : Math.sin(2 * Math.PI * 80 * i / sr)), e = await measure(tone, sr);
 assert(e[0][10] < 0.1 && e[0][55] > 0.7);
+// Surprise me and Evolve: every setting exists and stays inside its range, and what isn't part of a look is left alone
+const { randomLook, evolveLook, NOT_LOOK, shiftHex, DEF } = await import('../engine/random.js');
+const inside = (o, what) => { for (const [k, x] of Object.entries(o)) { const p = DEF[k]; assert(p, what + ': ' + k); if (p.min != null) assert(x >= p.min && x <= p.max && (!p.int || Number.isInteger(x)), `${what}: ${k} = ${x}`); else if (/^#/.test(String(p.value))) assert(/^#[0-9a-f]{6}$/.test(x), `${what}: ${k} = ${x}`); } };
+assert(NOT_LOOK.every((k) => DEF[k]));
+for (const m in BASE) { const base = { ...V, ...presets.find((x) => x.name === BASE[m]).values, mode: m }; let same = 0;
+  for (let i = 0; i < 300; i++) { const r = randomLook(m); inside(r, 'random ' + m); assert(!NOT_LOOK.some((k) => k in r)); const e = evolveLook(base, i / 300); inside(e, 'evolve ' + m); assert(e.mode === m && NOT_LOOK.every((k) => e[k] === base[k])); if (JSON.stringify(e) === JSON.stringify(base)) same++; }
+  assert(same < 30, m + ': evolve changes something'); }
+assert.equal(shiftHex('#ff0000', 1 / 3), '#00ff00'); assert.equal(shiftHex('#808080', 0.4), '#808080');
+// every scene in the gallery has its picture
+const { existsSync } = await import('node:fs'); for (const p of presets) assert(existsSync(new URL('../thumbs/' + p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.jpg', import.meta.url)), 'no picture: ' + p.name);
 console.log('all checks passed');
