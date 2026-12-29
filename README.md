@@ -38,7 +38,7 @@ Switching only shows or hides controls. The picture never changes.
 - **Color**: two colors, an Iris gradient, or your own photo spread over the scene.
 - **Seamless loops**: every motion is back at its start after one Loop length, so recorded video repeats without a jump.
 - **Sound**: the microphone or a sound file can drive the glow, the push, the waves and the dust.
-- **Export**: PNG, JPG or WebP up to 8192 px, and MP4 or WebM video. Videos have no sound track.
+- **Export**: PNG, JPG or WebP up to 8192 px, and MP4 or WebM video. When a sound file is playing, the video starts at the beginning of the song and includes it (browsers without WebCodecs save a silent video). The microphone is not recorded.
 
 ## Controls
 
@@ -60,6 +60,7 @@ The controls are snicker-kit; `kit/` is Elea-mental's own copy, with the Simple 
 
 ## Changelog
 
+- **0.4.1** — Videos now have sound: when a sound file drives the scene, the MP4 or WebM includes the song, in step with the picture.
 - **0.4.0** — Simple, My setup and Full: it now opens with just the six elements, a picture gallery of scenes, More like this, Evolve and Surprise me. Everything else is one press away in Full. New mutation grid, and a Lightning button that keeps flashes off.
 - **0.3.0** — First public release: silk, fur, fire, dirt, water and storm that mix with each other, with seamless loops, sound, and image and video export.
 

@@ -1,16 +1,16 @@
 // Elea-mental — silk, fur, fire, dirt, water and storm that grow into, burn and light each other.
 // MIT License, Copyright (c) 2026 Brad Stefanov (snicker02)
-import { Renderer } from './engine/renderer.js?v=0.4.0';
-import { sections } from './engine/params.js?v=0.4.0';
-import { presets, BASE } from './engine/presets.js?v=0.4.0';
-import { Sound } from './engine/audio.js?v=0.4.0';
-import { encodeVideos, canRecord } from './engine/video.js?v=0.4.0';
-import { ray, project } from './engine/strands.js?v=0.4.0';
-import { floorAt, onLand } from './engine/ground.js?v=0.4.0';
-import { randomLook, evolveLook, DEF, NOT_LOOK } from './engine/random.js?v=0.4.0';
-import { h, buildBar, Gallery, MutationGrid, look, apart } from './ui/simple.js?v=0.4.0';
+import { Renderer } from './engine/renderer.js?v=0.4.1';
+import { sections } from './engine/params.js?v=0.4.1';
+import { presets, BASE } from './engine/presets.js?v=0.4.1';
+import { Sound } from './engine/audio.js?v=0.4.1';
+import { encodeVideos, canRecord } from './engine/video.js?v=0.4.1';
+import { ray, project } from './engine/strands.js?v=0.4.1';
+import { floorAt, onLand } from './engine/ground.js?v=0.4.1';
+import { randomLook, evolveLook, DEF, NOT_LOOK } from './engine/random.js?v=0.4.1';
+import { h, buildBar, Gallery, MutationGrid, look, apart } from './ui/simple.js?v=0.4.1';
 
-const VERSION = '0.4.0', APP = 'Elea-mental', TAU = Math.PI * 2;
+const VERSION = '0.4.1', APP = 'Elea-mental', TAU = Math.PI * 2;
 const say = (t) => { const d = document.createElement('p'); d.className = 'fatal'; d.textContent = t; document.body.append(d); };
 if (!window.SnickerKit) { say('The shared controls (snicker-kit.js) did not load. Check the connection and reload.'); throw new Error('snicker-kit.js not loaded'); }
 
@@ -177,11 +177,14 @@ async function record(fmt, o) {
   const per = Math.max(2, Math.round(V.loop * V.fps)), count = per * V.laps, start = phase, from = sound.kind === 'file' ? 0 : null;
   busy = true; stopRec = false; bar.hidden = false;
   try {
-    const out = await encodeVideos({ formats: [fmt], w, h, fps: V.fps, count, canvas,
+    let audio = null; if (from != null) { barText.textContent = 'Preparing the sound…'; audio = await sound.clip(count / V.fps); }
+    const out = await encodeVideos({ formats: [fmt], w, h, fps: V.fps, count, canvas, audio,
       drawFrame: (i) => { frameNo = i; paint(w, h, (start + i / per * TAU) % TAU, 1, from == null ? undefined : sound.at(from + i / V.fps)); },
       onProgress: (i) => { barText.textContent = 'Recording ' + w + ' × ' + h + ' ' + fmt.toUpperCase() + ' · ' + Math.floor(i / count * 100) + '%'; }, cancelled: () => stopRec });
     if (!out) kit.toast('Recording canceled');
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(out[fmt]); a.download = APP + '.' + fmt; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); kit.toast('Saved ' + (count / V.fps).toFixed(1) + ' s of ' + fmt.toUpperCase()); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(out[fmt]); a.download = APP + '.' + fmt; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); 
+      const got = out.sound[fmt], note = audio ? (got === '' ? '. No sound: this browser can’t encode it. Chrome or Edge can' : got === 'opus' && fmt === 'mp4' ? ' with sound (Opus: this browser has no AAC, so some players may stay silent)' : ' with sound') : sound.kind === 'mic' ? '. The microphone is not recorded' : '';
+      kit.toast('Saved ' + (count / V.fps).toFixed(1) + ' s of ' + fmt.toUpperCase() + note); }
   } catch (e) { kit.toast('Recording failed: ' + e.message); }
   finally { busy = false; bar.hidden = true; dirty = true; }
 }

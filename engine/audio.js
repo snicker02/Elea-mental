@@ -34,7 +34,7 @@ export class Sound {
   stop() {
     if (this.node) { try { this.node.stop && this.node.stop(); } catch (e) { /* already stopped */ } this.node.disconnect(); this.node = null; }
     if (this.stream) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; }
-    this.kind = ''; this.now = { bass: 0, mid: 0, high: 0 };
+    this.kind = ''; this.buf = null; this.now = { bass: 0, mid: 0, high: 0 };
   }
   async mic() {
     const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
@@ -47,7 +47,14 @@ export class Sound {
     const b = await this.ctx.decodeAudioData(await f.arrayBuffer()), m = new Float32Array(b.length);
     for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) m[i] += d[i] / b.numberOfChannels; }
     this.env = await measure(m, b.sampleRate, onStep); this.dur = b.duration;
-    this.node = this.ctx.createBufferSource(); this.node.buffer = b; this.node.loop = true; this.node.connect(this.ctx.destination); this.t0 = this.ctx.currentTime; this.node.start(); this.kind = 'file';
+    this.node = this.ctx.createBufferSource(); this.node.buffer = b; this.node.loop = true; this.node.connect(this.ctx.destination); this.t0 = this.ctx.currentTime; this.node.start(); this.kind = 'file'; this.buf = b;
+  }
+  /** The first `seconds` of the file as it is heard (repeating if it is shorter), at 48 kHz, for a video's sound track. */
+  async clip(seconds) {
+    const n = Math.max(1, Math.round(seconds * 48000)), c = new OfflineAudioContext(Math.min(2, this.buf.numberOfChannels), n, 48000), s = c.createBufferSource(), g = c.createGain(), f = Math.min(0.4, seconds / 4);
+    s.buffer = this.buf; s.loop = true; s.connect(g); g.connect(c.destination);
+    if (Math.abs(seconds - this.dur) > 0.05) { g.gain.setValueAtTime(1, seconds - f); g.gain.linearRampToValueAtTime(0, seconds); }   // cut off mid-song: a short fade instead of a click
+    s.start(); return c.startRendering();
   }
   /** Bands at `t` seconds into the file. */
   at(t) { const e = this.env, i = Math.floor((t % this.dur) * RATE) % e[0].length; return { bass: e[0][i], mid: e[1][i], high: e[2][i] }; }
