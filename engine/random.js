@@ -1,5 +1,5 @@
 // Random looks, and small changes to one. MIT License, Copyright (c) 2026 Brad Stefanov (snicker02)
-import { sections } from './params.js?v=0.4.0';
+import { sections } from './params.js?v=0.4.1';
 /* ranges that tend to look good, not the full width of every slider */
 const rr = (a, b) => a + Math.random() * (b - a), one = (a) => a[Math.floor(Math.random() * a.length)];
 const hsl = (h, s, l) => { const f = (n) => { const k = (n + h * 12) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
